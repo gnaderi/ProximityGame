@@ -23,17 +23,18 @@ mvn clean package
 
 ## Console mode
 
-Console mode remains the default. With no arguments, it uses a 30-by-30 field, ten players, and a two-metre proximity
-radius:
+Console mode uses the required 100-by-100 field, ten players, and a two-metre proximity radius by default:
 
 ```bash
 java -jar target/proximity-game-1.0-SNAPSHOT.jar
 ```
 
-Provide custom field dimensions, player count, and an optional proximity radius:
+The simulation advances one game second per real second and prints a progress summary every 60 seconds. Because
+movement is random, a complete game can take a long time. Provide custom field dimensions, player count, and an
+optional proximity radius when you need a smaller demonstration field:
 
 ```bash
-java -jar target/proximity-game-1.0-SNAPSHOT.jar 100 100 10 2
+java -jar target/proximity-game-1.0-SNAPSHOT.jar 30 30 10 2
 ```
 
 ## Swing interface
@@ -65,5 +66,6 @@ square metre.
 ## Execution model
 
 The game rules use one deterministic tick at a time and do not create player or referee threads. Each tick
-represents one second of game time. Swing changes the real-time interval between ticks according to the selected
-speed, while console mode waits one real second between ticks.
+represents one second of game time. All active players move before the referee checks proximity, so player IDs do
+not determine whose old or new position is used. Swing changes the real-time interval between ticks according to
+the selected speed, while console mode waits one real second between ticks.

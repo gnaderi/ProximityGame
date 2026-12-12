@@ -37,6 +37,9 @@ public final class ConsoleGameRunner {
 
             GameSnapshot current = playground.tick();
             printEvents(previous, current);
+            if (!current.hasWinner() && current.getElapsedSeconds() % 60 == 0) {
+                printProgress(current);
+            }
             previous = current;
         }
 
@@ -99,6 +102,25 @@ public final class ConsoleGameRunner {
 
     private void printYellowCard(PlayerSnapshot player) {
         output.println("Player[" + player.getId() + "] receives a yellow card.");
+    }
+
+    private void printProgress(GameSnapshot snapshot) {
+        int activePlayers = 0;
+        int waitingPlayers = 0;
+        int ejectedPlayers = 0;
+        for (PlayerSnapshot player : snapshot.getPlayers()) {
+            if (player.getStatus() == PlayerStatus.ACTIVE) {
+                activePlayers++;
+            } else if (player.getStatus() == PlayerStatus.TEMPORARILY_EJECTED) {
+                waitingPlayers++;
+            } else {
+                ejectedPlayers++;
+            }
+        }
+        output.println(
+                "[" + snapshot.getElapsedSeconds() + "s] Active: " + activePlayers
+                        + ", waiting: " + waitingPlayers
+                        + ", ejected: " + ejectedPlayers);
     }
 
     private void printWinner(GameSnapshot snapshot) {

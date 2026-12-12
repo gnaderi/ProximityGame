@@ -14,9 +14,15 @@ public final class Playground {
         this(width, height, numberOfPlayers, privateZone, new Random());
     }
 
-    Playground(int width, int height, int numberOfPlayers, int privateZone, Random random) {
-        if (width <= 0 || height <= 0 || numberOfPlayers <= 0 || privateZone <= 0 || random == null) {
-            throw new IllegalArgumentException("Invalid playground data");
+    public Playground(int width, int height, int numberOfPlayers, int privateZone, Random random) {
+        if (width <= 0 || height <= 0 || random == null) {
+            throw new IllegalArgumentException("Field dimensions and random source must be valid");
+        }
+        if (numberOfPlayers < 2) {
+            throw new IllegalArgumentException("At least two players are required");
+        }
+        if (privateZone <= 0 || privateZone >= Math.min(width, height)) {
+            throw new IllegalArgumentException("Proximity radius must fit inside the field");
         }
 
         this.width = width;

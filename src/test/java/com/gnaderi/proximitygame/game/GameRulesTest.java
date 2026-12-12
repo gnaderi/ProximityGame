@@ -70,13 +70,79 @@ public class GameRulesTest {
         assertFalse(remainingPlayer.hasReturnedOnce());
     }
 
+    @Test
+    public void movesEveryPlayerBeforeCheckingProximity() {
+        Player firstPlayer = playerAt(0, 10, 10);
+        Player secondPlayer = playerAt(1, 14, 10);
+        Referee referee = new Referee(
+                new Player[] {firstPlayer, secondPlayer},
+                100,
+                100,
+                new SequenceRandom(0, 1));
+
+        referee.tick();
+
+        assertEquals(1, firstPlayer.getNumberOfYellowCards());
+        assertEquals(1, secondPlayer.getNumberOfYellowCards());
+    }
+
+    @Test
+    public void simultaneousFinalViolationsStillLeaveOneWinner() {
+        Player firstPlayer = returnedPlayerAt(0, 10, 10);
+        Player secondPlayer = returnedPlayerAt(1, 14, 10);
+        Referee referee = new Referee(
+                new Player[] {firstPlayer, secondPlayer},
+                100,
+                100,
+                new SequenceRandom(0, 1));
+        referee.finePlayer(firstPlayer);
+        referee.finePlayer(secondPlayer);
+
+        referee.tick();
+
+        assertEquals(PlayerStatus.PERMANENTLY_EJECTED, firstPlayer.getStatus());
+        assertEquals(PlayerStatus.ACTIVE, secondPlayer.getStatus());
+        assertSame(secondPlayer, referee.findWinner());
+    }
+
     private Referee refereeFor(Player... players) {
         return new Referee(players, 100, 100, new Random(2L));
+    }
+
+    private Player returnedPlayerAt(int id, int xCoordinate, int yCoordinate) {
+        Player player = playerAt(id, xCoordinate, yCoordinate);
+        player.temporarilyEject(1);
+        player.advanceEjection(new Random(3L), 100, 100);
+        player.placeAt(xCoordinate, yCoordinate);
+        return player;
     }
 
     private Player playerAt(int id, int xCoordinate, int yCoordinate) {
         Player player = new Player(id, 2);
         player.placeAt(xCoordinate, yCoordinate);
         return player;
+    }
+
+    private static final class SequenceRandom extends Random {
+        private static final long serialVersionUID = 1L;
+
+        private final int[] values;
+        private int index;
+
+        private SequenceRandom(int... values) {
+            this.values = values;
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            if (index >= values.length) {
+                throw new AssertionError("No random value configured for call " + index);
+            }
+            int value = values[index++];
+            if (value < 0 || value >= bound) {
+                throw new AssertionError("Random value " + value + " is outside bound " + bound);
+            }
+            return value;
+        }
     }
 }

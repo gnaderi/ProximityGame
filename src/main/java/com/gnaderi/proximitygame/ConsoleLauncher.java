@@ -2,28 +2,42 @@ package com.gnaderi.proximitygame;
 
 import com.gnaderi.proximitygame.game.Playground;
 
+import java.io.PrintStream;
+
 public final class ConsoleLauncher {
-    private static final int DEFAULT_WIDTH = 30;
-    private static final int DEFAULT_HEIGHT = 30;
+    private static final int DEFAULT_WIDTH = 100;
+    private static final int DEFAULT_HEIGHT = 100;
     private static final int DEFAULT_PLAYER_COUNT = 10;
     private static final int DEFAULT_PRIVATE_ZONE = 2;
+    private static final int INVALID_ARGUMENT_EXIT_CODE = 2;
 
     private ConsoleLauncher() {
     }
 
     public static void main(String[] args) {
+        int exitCode = run(args, System.out, System.err);
+        if (exitCode != 0) {
+            System.exit(exitCode);
+        }
+    }
+
+    static int run(String[] args, PrintStream output, PrintStream error) {
+        Playground playground;
         try {
             int[] configuration = parseConfiguration(args);
-            Playground playground = new Playground(
+            playground = new Playground(
                     configuration[0],
                     configuration[1],
                     configuration[2],
                     configuration[3]);
-            new ConsoleGameRunner(playground, System.out).run();
         } catch (IllegalArgumentException exception) {
-            System.err.println(exception.getMessage());
-            printUsage();
+            error.println(exception.getMessage());
+            printUsage(error);
+            return INVALID_ARGUMENT_EXIT_CODE;
         }
+
+        new ConsoleGameRunner(playground, output).run();
+        return 0;
     }
 
     static int[] parseConfiguration(String[] args) {
@@ -60,10 +74,12 @@ public final class ConsoleLauncher {
         return parsedValue;
     }
 
-    private static void printUsage() {
-        System.err.println("Usage:");
-        System.err.println("  java -jar proximity-game.jar");
-        System.err.println("  java -jar proximity-game.jar <width> <height> <players> [private-zone]");
-        System.err.println("  java -jar proximity-game.jar --ui");
+    private static void printUsage(PrintStream error) {
+        error.println("Usage:");
+        error.println("  java -jar target/proximity-game-1.0-SNAPSHOT.jar");
+        error.println(
+                "  java -jar target/proximity-game-1.0-SNAPSHOT.jar"
+                        + " <width> <height> <players> [private-zone]");
+        error.println("  java -jar target/proximity-game-1.0-SNAPSHOT.jar --ui");
     }
 }

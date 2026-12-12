@@ -27,16 +27,19 @@ public final class Referee implements IReferee {
         for (Player player : players) {
             player.advanceEjection(random, width, height);
         }
-
         for (Player player : players) {
-            if (!player.isActive()) {
-                continue;
+            if (player.isActive()) {
+                player.move(random, width, height);
             }
+        }
 
-            player.move(random, width, height);
-            checkPlayerMove(player);
-            if (findWinner() != null) {
-                return;
+        boolean[] proximityViolations = new boolean[players.length];
+        for (int index = 0; index < players.length; index++) {
+            proximityViolations[index] = players[index].isActive() && hasConflict(players[index]);
+        }
+        for (int index = 0; index < players.length; index++) {
+            if (proximityViolations[index]) {
+                finePlayer(players[index]);
             }
         }
     }
@@ -53,7 +56,9 @@ public final class Referee implements IReferee {
         }
 
         if (player.hasReturnedOnce()) {
-            player.permanentlyEject();
+            if (remainingPlayerCount() > 1) {
+                player.permanentlyEject();
+            }
         } else {
             player.temporarilyEject(IPlayable.REENTRY_DELAY_SECONDS);
         }
@@ -74,20 +79,32 @@ public final class Referee implements IReferee {
         return remainingPlayers == 1 ? candidate : null;
     }
 
+    private int remainingPlayerCount() {
+        int remainingPlayers = 0;
+        for (Player player : players) {
+            if (player.getStatus() != PlayerStatus.PERMANENTLY_EJECTED) {
+                remainingPlayers++;
+            }
+        }
+        return remainingPlayers;
+    }
+
     @Override
     public void checkPlayerMove(Player player) {
-        if (!player.isActive()) {
-            return;
+        if (player.isActive() && hasConflict(player)) {
+            finePlayer(player);
         }
+    }
 
+    private boolean hasConflict(Player player) {
         for (Player otherPlayer : players) {
             if (otherPlayer == player || !otherPlayer.isActive()) {
                 continue;
             }
             if (Util.haveConflict(player, otherPlayer)) {
-                finePlayer(player);
-                return;
+                return true;
             }
         }
+        return false;
     }
 }

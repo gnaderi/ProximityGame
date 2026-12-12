@@ -42,11 +42,11 @@ public final class Player implements IPlayable {
                 break;
         }
 
-        if (xCoordinate < 0 || xCoordinate >= width) {
-            xCoordinate = random.nextInt(width);
-        }
-        if (yCoordinate < 0 || yCoordinate >= height) {
-            yCoordinate = random.nextInt(height);
+        if (xCoordinate < 0
+                || xCoordinate >= width
+                || yCoordinate < 0
+                || yCoordinate >= height) {
+            placeAt(random.nextInt(width), random.nextInt(height));
         }
     }
 
