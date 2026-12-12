@@ -1,15 +1,16 @@
 package com.gnaderi.proximitygame.game;
 
-public class Util {
+public final class Util {
+    private Util() {
+    }
+
     public static double computeDistance(int x, int y) {
-        return Math.sqrt(x * x + y * y);
+        return Math.hypot(x, y);
     }
 
     public static boolean haveConflict(Player movingPlayer, Player otherPlayer) {
-        double xDistance = movingPlayer.getxCoordinate() - otherPlayer.getxCoordinate();
-        double yDistance = movingPlayer.getyCoordinate() - otherPlayer.getyCoordinate();
-        double distance = Math.hypot(xDistance, yDistance);
-
-        return distance <= otherPlayer.getPrivateZone();
+        int xDistance = movingPlayer.getXCoordinate() - otherPlayer.getXCoordinate();
+        int yDistance = movingPlayer.getYCoordinate() - otherPlayer.getYCoordinate();
+        return computeDistance(xDistance, yDistance) <= otherPlayer.getPrivateZone();
     }
 }

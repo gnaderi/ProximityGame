@@ -1,12 +1,14 @@
 package com.gnaderi.proximitygame.game;
 
+import java.util.Random;
+
 public interface IPlayable {
-    final static long MOVE_TIME_INTERVAL = 1000l;
-    final static long REENTER_TIME_INTERVAL = 10000l;
+    int MOVE_TIME_INTERVAL_MILLIS = 1000;
+    int REENTRY_DELAY_SECONDS = 10;
 
-    public void move();
+    void move(Random random, int width, int height);
 
-    public void waitOutSide();
+    void takeYellowCard();
 
-    public void takeYellowCard();
+    void advanceEjection(Random random, int width, int height);
 }

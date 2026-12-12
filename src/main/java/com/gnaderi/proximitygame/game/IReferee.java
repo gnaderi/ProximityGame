@@ -1,13 +1,11 @@
 package com.gnaderi.proximitygame.game;
 
 public interface IReferee {
+    void tick();
 
-    public void finePlayer(Player player);
+    void finePlayer(Player player);
 
-    public Player findWinner();
+    Player findWinner();
 
-    public void checkPlayerMove(Player player);
-
-    public void returnOutPlayerToField(Player player);
-
+    void checkPlayerMove(Player player);
 }

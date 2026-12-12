@@ -2,133 +2,125 @@ package com.gnaderi.proximitygame.game;
 
 import java.util.Random;
 
-public class Player implements IPlayable, Runnable {
-    private int id;
-    private int numberOfYellowCard;
-    private boolean haveRedCard = false;
-    private boolean isEjected = false;
+public final class Player implements IPlayable {
+    private final int id;
+    private final int privateZone;
+
+    private int numberOfYellowCards;
     private int xCoordinate;
     private int yCoordinate;
-    private Referee referee;
-    private int privateZone;
-    private boolean waitingMode = false;
-    private boolean gameFinished = false;
+    private PlayerStatus status = PlayerStatus.ACTIVE;
+    private boolean returnedOnce;
+    private int reentrySecondsRemaining;
 
-    public Player() {
-        this.id = 0;
-        this.privateZone = 2;
-        this.referee = null;
-        this.numberOfYellowCard = 0;
-    }
-
-    public Player(int id, int privateZone, Referee referee) {
-        super();
+    public Player(int id, int privateZone) {
+        if (id < 0 || privateZone <= 0) {
+            throw new IllegalArgumentException("Invalid player data");
+        }
         this.id = id;
         this.privateZone = privateZone;
-        this.referee = referee;
+    }
 
+    @Override
+    public void move(Random random, int width, int height) {
+        if (!isActive()) {
+            return;
+        }
+
+        switch (random.nextInt(4)) {
+            case 0:
+                xCoordinate++;
+                break;
+            case 1:
+                xCoordinate--;
+                break;
+            case 2:
+                yCoordinate++;
+                break;
+            default:
+                yCoordinate--;
+                break;
+        }
+
+        if (xCoordinate < 0 || xCoordinate >= width) {
+            xCoordinate = random.nextInt(width);
+        }
+        if (yCoordinate < 0 || yCoordinate >= height) {
+            yCoordinate = random.nextInt(height);
+        }
+    }
+
+    @Override
+    public void takeYellowCard() {
+        if (isActive()) {
+            numberOfYellowCards++;
+        }
+    }
+
+    @Override
+    public void advanceEjection(Random random, int width, int height) {
+        if (status != PlayerStatus.TEMPORARILY_EJECTED) {
+            return;
+        }
+
+        reentrySecondsRemaining--;
+        if (reentrySecondsRemaining <= 0) {
+            status = PlayerStatus.ACTIVE;
+            returnedOnce = true;
+            reentrySecondsRemaining = 0;
+            placeAt(random.nextInt(width), random.nextInt(height));
+        }
+    }
+
+    void temporarilyEject(int seconds) {
+        status = PlayerStatus.TEMPORARILY_EJECTED;
+        numberOfYellowCards = 0;
+        reentrySecondsRemaining = seconds;
+    }
+
+    void permanentlyEject() {
+        status = PlayerStatus.PERMANENTLY_EJECTED;
+        reentrySecondsRemaining = 0;
+    }
+
+    void placeAt(int xCoordinate, int yCoordinate) {
+        this.xCoordinate = xCoordinate;
+        this.yCoordinate = yCoordinate;
     }
 
     public int getId() {
         return id;
     }
 
-    public int getNumberOfYellowCard() {
-        return numberOfYellowCard;
+    public int getNumberOfYellowCards() {
+        return numberOfYellowCards;
     }
 
-    public void takeYellowCard() {
-        this.numberOfYellowCard++;
-    }
-
-    public void setNumberOfYellowCard(int numberOfYellowCard) {
-        this.numberOfYellowCard = numberOfYellowCard;
-    }
-
-    public boolean isHaveRedCard() {
-        return haveRedCard;
-    }
-
-    public void setHaveRedCard(boolean haveRedCard) {
-        this.haveRedCard = haveRedCard;
-    }
-
-    public boolean isEjected() {
-        return isEjected;
-    }
-
-    public void setEjected(boolean ejected) {
-        isEjected = ejected;
-    }
-
-    public int getxCoordinate() {
+    public int getXCoordinate() {
         return xCoordinate;
     }
 
-    public void setxCoordinate(int xCoordinate) {
-        this.xCoordinate = xCoordinate;
-    }
-
-    public int getyCoordinate() {
+    public int getYCoordinate() {
         return yCoordinate;
-    }
-
-    public void setyCoordinate(int yCoordinate) {
-        this.yCoordinate = yCoordinate;
     }
 
     public int getPrivateZone() {
         return privateZone;
     }
 
-
-    public void move() {
-        Random r = new Random();
-        if (r.nextBoolean()) {
-            if (!r.nextBoolean())
-                this.xCoordinate++;
-            else
-                this.yCoordinate++;
-        } else {
-            if (!r.nextBoolean())
-                this.xCoordinate--;
-            else
-                this.yCoordinate--;
-        }
-        referee.checkPlayerMove(this);
+    public PlayerStatus getStatus() {
+        return status;
     }
 
-    public void waitOutSide() {
-        try {
-            waitingMode = true;
-            System.out.println("Player[" + id + "] waiting outside of the field!");
-            Thread.sleep(REENTER_TIME_INTERVAL);
-            System.out.println("Player[" + id + "] reenter to the field!");
-            waitingMode = false;
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
+    public boolean hasReturnedOnce() {
+        return returnedOnce;
     }
 
-    public void run() {
-        while (!isEjected && !gameFinished) {
-            try {
-                Thread.sleep(MOVE_TIME_INTERVAL);
-                move();
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
-        }
-
+    public int getReentrySecondsRemaining() {
+        return reentrySecondsRemaining;
     }
 
-    public boolean isWaitingMode() {
-        return waitingMode;
+    public boolean isActive() {
+        return status == PlayerStatus.ACTIVE;
     }
-
-    public void setGameFinished(boolean gameFinished) {
-        this.gameFinished = gameFinished;
-    }
-
-
 }

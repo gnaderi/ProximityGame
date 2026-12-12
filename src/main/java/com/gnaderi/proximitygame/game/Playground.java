@@ -2,43 +2,60 @@ package com.gnaderi.proximitygame.game;
 
 import java.util.Random;
 
-public class Playground implements Runnable {
+public final class Playground {
     private final int width;
     private final int height;
+    private final int privateZone;
     private final Player[] players;
     private final Referee referee;
+    private int elapsedSeconds;
 
-    public Playground(int width, int height, int numberOfPlayer, int privateZone) {
-        this(width, height, numberOfPlayer, privateZone, new Random());
+    public Playground(int width, int height, int numberOfPlayers, int privateZone) {
+        this(width, height, numberOfPlayers, privateZone, new Random());
     }
 
-    Playground(int width, int height, int numberOfPlayer, int privateZone, Random random) {
-        if (width < 1 || height < 1 || numberOfPlayer <= 0 || privateZone <= 0 || random == null)
-            throw new IllegalArgumentException("Invalid input data!");
+    Playground(int width, int height, int numberOfPlayers, int privateZone, Random random) {
+        if (width <= 0 || height <= 0 || numberOfPlayers <= 0 || privateZone <= 0 || random == null) {
+            throw new IllegalArgumentException("Invalid playground data");
+        }
+
         this.width = width;
         this.height = height;
-        referee = new Referee(width, height);
-        players = new Player[numberOfPlayer];
-        for (int i = 0; i < numberOfPlayer; i++) {
-            players[i] = new Player(i, privateZone, referee);
-            players[i].setxCoordinate(random.nextInt(width));
-            players[i].setyCoordinate(random.nextInt(height));
-        }
-        referee.setPlayers(players);
+        this.privateZone = privateZone;
+        players = new Player[numberOfPlayers];
 
+        for (int index = 0; index < numberOfPlayers; index++) {
+            Player player = new Player(index, privateZone);
+            player.placeAt(random.nextInt(width), random.nextInt(height));
+            players[index] = player;
+        }
+
+        referee = new Referee(players, width, height, random);
+    }
+
+    public GameSnapshot tick() {
+        if (referee.findWinner() == null) {
+            referee.tick();
+            elapsedSeconds++;
+        }
+        return getSnapshot();
+    }
+
+    public GameSnapshot getSnapshot() {
+        return new GameSnapshot(
+                width,
+                height,
+                privateZone,
+                elapsedSeconds,
+                players,
+                referee.findWinner());
     }
 
     Player getPlayer(int index) {
         return players[index];
     }
 
-
-    public void run() {
-        Thread refereeThread = new Thread(referee,"Referee_Thread");
-        refereeThread.start();
-        for (int i = 0; i < players.length; i++) {
-            Thread playerI = new Thread(players[i],"Player["+i+"]_Thread");
-            playerI.start();
-        }
+    Referee getReferee() {
+        return referee;
     }
 }

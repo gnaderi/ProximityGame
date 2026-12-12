@@ -1,110 +1,93 @@
 package com.gnaderi.proximitygame.game;
 
 import java.util.Random;
-import java.util.concurrent.atomic.AtomicInteger;
 
-public class Referee implements IReferee, Runnable {
-    private Player[] players;
+public final class Referee implements IReferee {
+    private final Player[] players;
     private final int width;
     private final int height;
+    private final Random random;
 
-    public Referee(int width, int height) {
+    public Referee(Player[] players, int width, int height, Random random) {
+        if (players == null || players.length == 0 || width <= 0 || height <= 0 || random == null) {
+            throw new IllegalArgumentException("Invalid referee data");
+        }
+        this.players = players;
         this.width = width;
         this.height = height;
+        this.random = random;
     }
 
-    public void setPlayers(Player[] players) {
-        this.players = players;
-    }
-
-    public void returnOutPlayerToField(Player player) {
-        Random random = new Random();
-
-        if (player.getxCoordinate() > width || player.getxCoordinate() < 0) {
-            player.setxCoordinate(random.nextInt(width));
-
-        } else if (player.getyCoordinate() > height || player.getyCoordinate() < 0) {
-            player.setyCoordinate(random.nextInt(height));
+    @Override
+    public void tick() {
+        if (findWinner() != null) {
+            return;
         }
 
+        for (Player player : players) {
+            player.advanceEjection(random, width, height);
+        }
 
+        for (Player player : players) {
+            if (!player.isActive()) {
+                continue;
+            }
+
+            player.move(random, width, height);
+            checkPlayerMove(player);
+            if (findWinner() != null) {
+                return;
+            }
+        }
     }
 
+    @Override
     public void finePlayer(Player player) {
+        if (!player.isActive()) {
+            return;
+        }
 
         player.takeYellowCard();
-
-        System.out.println("Player[" + player.getId() + "] get YELLOW_CARD as penalty!");
-
-        if (player.getNumberOfYellowCard() >= 2) {
-            if (!player.isHaveRedCard()) {
-                player.setNumberOfYellowCard(0);
-                player.setHaveRedCard(true);
-                System.out.println("Player[" + player.getId() + "] get RED_CARD as penalty! And kicked out of field for 10 seconds!");
-                kickOutPlayer(player);
-
-            } else {
-                player.setEjected(true);
-                System.err.println("Player[" + player.getId() + "] kicked out from the match!");
-                kickOutPlayer(player);
-            }
+        if (player.getNumberOfYellowCards() < 2) {
+            return;
         }
 
-        findWinner();
+        if (player.hasReturnedOnce()) {
+            player.permanentlyEject();
+        } else {
+            player.temporarilyEject(IPlayable.REENTRY_DELAY_SECONDS);
+        }
     }
 
-    public void kickOutPlayer(Player player) {
-        Random random = new Random();
-        player.waitOutSide();
-        player.setxCoordinate(random.nextInt(width));
-        player.setyCoordinate(random.nextInt(height));
-    }
-
+    @Override
     public Player findWinner() {
-        int wIndex = 0;
-        int outPlayer = 0;
-        Player winner = null;
-        for (int i = 0; i < players.length; i++) {
-            if (players[i].isEjected())
-                outPlayer++;
-            else
-                wIndex = i;
-        }
-        if (outPlayer == players.length - 1) {
-            winner = players[wIndex];
+        Player candidate = null;
+        int remainingPlayers = 0;
 
+        for (Player player : players) {
+            if (player.getStatus() != PlayerStatus.PERMANENTLY_EJECTED) {
+                candidate = player;
+                remainingPlayers++;
+            }
         }
-        return winner;
 
+        return remainingPlayers == 1 ? candidate : null;
     }
 
-    public void run() {
-        Player winner = null;
-        while (winner == null) {
-            winner = findWinner();
+    @Override
+    public void checkPlayerMove(Player player) {
+        if (!player.isActive()) {
+            return;
         }
-        winner.setGameFinished(true);
-        System.out.println(" ======================Winner Info====================== ");
-        System.out.println("                  ID:  " + winner.getId());
-        System.out.println("\n                  Have Red Card:  " + winner.isHaveRedCard());
-        System.out.println("\n                  Number of Yellow Card:  " + winner.getNumberOfYellowCard());
-        System.out.println("\n                  Is OutSide Of Field:  " + winner.isWaitingMode());
-        System.out.println("\n                  Location(X,Y):  (" + winner.getxCoordinate() + "," + winner.getyCoordinate() + ")");
 
-
-    }
-
-    synchronized public void checkPlayerMove(Player player) {
-        returnOutPlayerToField(player);
-        for (int i = 0; i < players.length; i++) {
-            if (players[i].isEjected() || players[i].isWaitingMode() || players[i].getId() == player.getId()||player.isEjected())
+        for (Player otherPlayer : players) {
+            if (otherPlayer == player || !otherPlayer.isActive()) {
                 continue;
-
-            if (Util.haveConflict(player, players[i])) {
+            }
+            if (Util.haveConflict(player, otherPlayer)) {
                 finePlayer(player);
+                return;
             }
         }
     }
-
-
 }

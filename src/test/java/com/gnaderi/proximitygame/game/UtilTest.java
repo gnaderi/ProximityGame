@@ -24,9 +24,8 @@ public class UtilTest {
     }
 
     private Player playerAt(int id, int xCoordinate, int yCoordinate, int privateZone) {
-        Player player = new Player(id, privateZone, null);
-        player.setxCoordinate(xCoordinate);
-        player.setyCoordinate(yCoordinate);
+        Player player = new Player(id, privateZone);
+        player.placeAt(xCoordinate, yCoordinate);
         return player;
     }
 }
