@@ -1,26 +1,18 @@
 package com.gnaderi.proximitygame;
 
-import com.gnaderi.proximitygame.ui.ProximityGameFrame;
-
-import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
+import java.util.Arrays;
 
 public final class Launcher {
+    private static final String UI_OPTION = "--ui";
+
     private Launcher() {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            useSystemLookAndFeel();
-            new ProximityGameFrame().setVisible(true);
-        });
-    }
-
-    private static void useSystemLookAndFeel() {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {
-            // Swing's cross-platform look and feel remains available.
+        if (args.length > 0 && UI_OPTION.equalsIgnoreCase(args[0])) {
+            UiLauncher.main(Arrays.copyOfRange(args, 1, args.length));
+            return;
         }
+        ConsoleLauncher.main(args);
     }
 }

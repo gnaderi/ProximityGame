@@ -1,7 +1,7 @@
 # Proximity Game
 
-A Java Swing simulation in which players move around a bounded field and receive penalties when they move too close to
-another player.
+A Java simulation in which players move around a bounded field and receive penalties when they move too close to another
+player. The same game engine supports console and Swing presentations.
 
 ## Game rules
 
@@ -13,7 +13,36 @@ another player.
 - A player may return after the first temporary removal but is permanently ejected after the next one.
 - The last remaining player wins.
 
-## User interface
+## Build and test
+
+Use JDK 8 or newer and Maven:
+
+```bash
+mvn clean package
+```
+
+## Console mode
+
+Console mode remains the default. With no arguments, it uses a 30-by-30 field, ten players, and a two-metre proximity
+radius:
+
+```bash
+java -jar target/proximity-game-1.0-SNAPSHOT.jar
+```
+
+Provide custom field dimensions, player count, and an optional proximity radius:
+
+```bash
+java -jar target/proximity-game-1.0-SNAPSHOT.jar 100 100 10 2
+```
+
+## Swing interface
+
+Start the graphical interface with:
+
+```bash
+java -jar target/proximity-game-1.0-SNAPSHOT.jar --ui
+```
 
 The Swing interface provides:
 
@@ -23,22 +52,10 @@ The Swing interface provides:
 - Start, Pause, and Reset controls.
 - Elapsed game time and winner status.
 
-All simulation updates run from one Swing timer. The rules do not create worker threads or block the user-interface
-thread with real sleeps. Each timer event represents one second of game time.
-
-## Build and test
-
-Use JDK 8 or newer and Maven:
-
-```bash
-mvn clean package
-```
-
-## Run
-
-```bash
-java -jar target/proximity-game-1.0-SNAPSHOT.jar
-```
-
 Press **Start** to begin, **Pause** to stop advancing game time, or **Reset** to create a new game with random starting
 positions.
+
+## Execution model
+
+The game rules use one deterministic tick at a time and do not create player or referee threads. Swing advances the game
+with a one-second timer. Console mode uses the same engine and waits one second between ticks.
