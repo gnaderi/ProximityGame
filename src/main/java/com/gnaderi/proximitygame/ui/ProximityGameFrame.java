@@ -14,6 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -23,24 +24,24 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
 public final class ProximityGameFrame extends JFrame {
-    private static final int FIELD_WIDTH = 100;
-    private static final int FIELD_HEIGHT = 100;
-    private static final int PLAYER_COUNT = 10;
-    private static final int PRIVATE_ZONE = 2;
-
     private final GameBoardPanel boardPanel = new GameBoardPanel();
     private final PlayerTableModel playerTableModel = new PlayerTableModel();
+    private final JTable playerTable = new JTable(playerTableModel);
     private final JButton startButton = new JButton("Start");
     private final JButton pauseButton = new JButton("Pause");
     private final JButton resetButton = new JButton("Reset");
+    private final JButton newGameButton = new JButton("New Game...");
     private final JComboBox<GameSpeed> speedSelector = new JComboBox<GameSpeed>(GameSpeed.values());
     private final JLabel stateLabel = new JLabel("Ready");
     private final JLabel elapsedLabel = new JLabel("Time: 0s");
     private final JTextArea eventLog = new JTextArea(9, 30);
     private final Timer timer;
 
+    private GameConfiguration configuration = GameConfiguration.defaultConfiguration();
     private Playground playground;
     private GameSnapshot snapshot;
+    private Integer selectedPlayerId;
+    private boolean updatingTableSelection;
 
     public ProximityGameFrame() {
         super("Proximity Game");
@@ -56,7 +57,19 @@ public final class ProximityGameFrame extends JFrame {
         startButton.addActionListener(event -> startGame());
         pauseButton.addActionListener(event -> pauseGame());
         resetButton.addActionListener(event -> resetGame());
+        newGameButton.addActionListener(event -> configureNewGame());
         speedSelector.addActionListener(event -> changeSpeed());
+        boardPanel.setPlayerSelectionListener(this::selectPlayer);
+        playerTable.getSelectionModel().addListSelectionListener(event -> {
+            if (event.getValueIsAdjusting() || updatingTableSelection) {
+                return;
+            }
+            int selectedRow = playerTable.getSelectedRow();
+            if (selectedRow >= 0) {
+                int modelRow = playerTable.convertRowIndexToModel(selectedRow);
+                selectPlayer(playerTableModel.getPlayerIdAt(modelRow));
+            }
+        });
 
         addWindowListener(new WindowAdapter() {
             @Override
@@ -68,7 +81,7 @@ public final class ProximityGameFrame extends JFrame {
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         resetGame();
         pack();
-        setMinimumSize(new Dimension(960, 720));
+        setMinimumSize(new Dimension(1060, 720));
         setLocationRelativeTo(null);
     }
 
@@ -78,6 +91,7 @@ public final class ProximityGameFrame extends JFrame {
         controls.add(startButton);
         controls.add(pauseButton);
         controls.add(resetButton);
+        controls.add(newGameButton);
         controls.add(new JLabel("   Speed:"));
         controls.add(speedSelector);
         controls.add(new JLabel("   "));
@@ -88,23 +102,23 @@ public final class ProximityGameFrame extends JFrame {
     }
 
     private JPanel createPlayerPanel() {
-        JTable table = new JTable(playerTableModel);
-        table.setFillsViewportHeight(true);
-        table.setRowHeight(24);
-        table.getTableHeader().setReorderingAllowed(false);
+        playerTable.setFillsViewportHeight(true);
+        playerTable.setRowHeight(24);
+        playerTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        playerTable.getTableHeader().setReorderingAllowed(false);
 
-        JLabel heading = new JLabel("Players");
-        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 16f));
+        JLabel heading = new JLabel("Players - select one to show distances");
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 15f));
         heading.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
-        JScrollPane tableScrollPane = new JScrollPane(table);
-        tableScrollPane.setPreferredSize(new Dimension(340, 360));
+        JScrollPane tableScrollPane = new JScrollPane(playerTable);
+        tableScrollPane.setPreferredSize(new Dimension(400, 360));
 
         eventLog.setEditable(false);
         eventLog.setLineWrap(true);
         eventLog.setWrapStyleWord(true);
         JScrollPane eventScrollPane = new JScrollPane(eventLog);
-        eventScrollPane.setPreferredSize(new Dimension(340, 190));
+        eventScrollPane.setPreferredSize(new Dimension(400, 190));
         eventScrollPane.setBorder(BorderFactory.createTitledBorder("Game events"));
 
         JPanel panel = new JPanel(new BorderLayout(0, 8));
@@ -134,12 +148,40 @@ public final class ProximityGameFrame extends JFrame {
 
     private void resetGame() {
         timer.stop();
-        playground = new Playground(FIELD_WIDTH, FIELD_HEIGHT, PLAYER_COUNT, PRIVATE_ZONE);
+        playground = new Playground(
+                configuration.getWidth(),
+                configuration.getHeight(),
+                configuration.getPlayerCount(),
+                configuration.getPrivateZone());
         snapshot = playground.getSnapshot();
+        selectedPlayerId = firstActivePlayerId();
         stateLabel.setText("Ready");
         eventLog.setText("");
-        appendEvent("New 100m x 100m game ready at " + selectedSpeed() + ".");
+        appendEvent(
+                "New " + configuration.getWidth() + "m x " + configuration.getHeight()
+                        + "m game with " + configuration.getPlayerCount()
+                        + " players and a " + configuration.getPrivateZone()
+                        + "m proximity radius ready at " + selectedSpeed() + ".");
         updateView();
+    }
+
+    private void configureNewGame() {
+        boolean wasRunning = timer.isRunning();
+        String previousState = stateLabel.getText();
+        timer.stop();
+
+        GameConfiguration newConfiguration = GameConfigurationDialog.showDialog(this, configuration);
+        if (newConfiguration != null) {
+            configuration = newConfiguration;
+            resetGame();
+            return;
+        }
+
+        if (wasRunning) {
+            timer.start();
+        }
+        stateLabel.setText(previousState);
+        updateButtons();
     }
 
     private void changeSpeed() {
@@ -194,6 +236,67 @@ public final class ProximityGameFrame extends JFrame {
         }
     }
 
+    private void selectPlayer(int playerId) {
+        PlayerSnapshot player = findPlayer(playerId);
+        if (player == null || player.getStatus() != PlayerStatus.ACTIVE) {
+            synchronizeTableSelection();
+            return;
+        }
+
+        selectedPlayerId = playerId;
+        boardPanel.setSelectedPlayerId(selectedPlayerId);
+        playerTableModel.setSelectedPlayerId(selectedPlayerId);
+        synchronizeTableSelection();
+    }
+
+    private void ensureActiveSelection() {
+        PlayerSnapshot selectedPlayer = findPlayer(selectedPlayerId);
+        if (selectedPlayer == null || selectedPlayer.getStatus() != PlayerStatus.ACTIVE) {
+            selectedPlayerId = firstActivePlayerId();
+        }
+    }
+
+    private Integer firstActivePlayerId() {
+        if (snapshot == null) {
+            return null;
+        }
+        for (PlayerSnapshot player : snapshot.getPlayers()) {
+            if (player.getStatus() == PlayerStatus.ACTIVE) {
+                return player.getId();
+            }
+        }
+        return null;
+    }
+
+    private PlayerSnapshot findPlayer(Integer playerId) {
+        if (snapshot == null || playerId == null) {
+            return null;
+        }
+        for (PlayerSnapshot player : snapshot.getPlayers()) {
+            if (player.getId() == playerId) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    private void synchronizeTableSelection() {
+        updatingTableSelection = true;
+        try {
+            if (selectedPlayerId == null) {
+                playerTable.clearSelection();
+                return;
+            }
+            int modelRow = playerTableModel.findRowByPlayerId(selectedPlayerId);
+            if (modelRow >= 0) {
+                int viewRow = playerTable.convertRowIndexToView(modelRow);
+                playerTable.setRowSelectionInterval(viewRow, viewRow);
+            }
+        } finally {
+            updatingTableSelection = false;
+        }
+    }
+
     private void appendTimedEvent(GameSnapshot gameSnapshot, String message) {
         appendEvent("[" + gameSnapshot.getElapsedSeconds() + "s] " + message);
     }
@@ -208,8 +311,12 @@ public final class ProximityGameFrame extends JFrame {
     }
 
     private void updateView() {
+        ensureActiveSelection();
         boardPanel.setSnapshot(snapshot);
+        boardPanel.setSelectedPlayerId(selectedPlayerId);
         playerTableModel.setSnapshot(snapshot);
+        playerTableModel.setSelectedPlayerId(selectedPlayerId);
+        synchronizeTableSelection();
         elapsedLabel.setText("Time: " + snapshot.getElapsedSeconds() + "s");
         updateButtons();
     }
@@ -220,6 +327,7 @@ public final class ProximityGameFrame extends JFrame {
         startButton.setEnabled(!running && !finished);
         pauseButton.setEnabled(running);
         resetButton.setEnabled(true);
+        newGameButton.setEnabled(true);
         speedSelector.setEnabled(!finished);
     }
 }

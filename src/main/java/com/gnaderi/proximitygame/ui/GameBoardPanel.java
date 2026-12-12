@@ -12,22 +12,44 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.Locale;
+import java.util.function.IntConsumer;
 
 final class GameBoardPanel extends JPanel {
     private static final int PREFERRED_SIZE = 640;
     private static final int FIELD_MARGIN = 35;
     private static final int PLAYER_DIAMETER = 14;
+    private static final int CLICK_RADIUS = 12;
 
     private GameSnapshot snapshot;
+    private Integer selectedPlayerId;
+    private IntConsumer playerSelectionListener;
 
     GameBoardPanel() {
         setBackground(new Color(238, 242, 246));
         setPreferredSize(new Dimension(PREFERRED_SIZE, PREFERRED_SIZE));
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                selectPlayerAt(event.getX(), event.getY());
+            }
+        });
     }
 
     void setSnapshot(GameSnapshot snapshot) {
         this.snapshot = snapshot;
         repaint();
+    }
+
+    void setSelectedPlayerId(Integer selectedPlayerId) {
+        this.selectedPlayerId = selectedPlayerId;
+        repaint();
+    }
+
+    void setPlayerSelectionListener(IntConsumer playerSelectionListener) {
+        this.playerSelectionListener = playerSelectionListener;
     }
 
     @Override
@@ -40,14 +62,19 @@ final class GameBoardPanel extends JPanel {
         Graphics2D graphics2D = (Graphics2D) graphics.create();
         try {
             graphics2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-            int fieldWidth = Math.max(1, getWidth() - FIELD_MARGIN * 2);
-            int fieldHeight = Math.max(1, getHeight() - FIELD_MARGIN * 2);
-            drawField(graphics2D, fieldWidth, fieldHeight);
+            FieldGeometry geometry = geometry();
+            drawField(graphics2D, geometry);
 
             for (PlayerSnapshot player : snapshot.getPlayers()) {
                 if (player.getStatus() == PlayerStatus.ACTIVE) {
-                    drawPlayer(graphics2D, player, fieldWidth, fieldHeight);
+                    drawPlayerZone(graphics2D, player, geometry);
+                }
+            }
+
+            drawSelectedPlayerDistances(graphics2D, geometry);
+            for (PlayerSnapshot player : snapshot.getPlayers()) {
+                if (player.getStatus() == PlayerStatus.ACTIVE) {
+                    drawPlayer(graphics2D, player, geometry);
                 }
             }
         } finally {
@@ -55,42 +82,101 @@ final class GameBoardPanel extends JPanel {
         }
     }
 
-    private void drawField(Graphics2D graphics2D, int fieldWidth, int fieldHeight) {
+    private void drawField(Graphics2D graphics2D, FieldGeometry geometry) {
+        int left = geometry.getLeft();
+        int top = geometry.getTop();
+        int fieldWidth = geometry.getPixelWidth();
+        int fieldHeight = geometry.getPixelHeight();
+
         graphics2D.setColor(Color.WHITE);
-        graphics2D.fillRect(FIELD_MARGIN, FIELD_MARGIN, fieldWidth, fieldHeight);
+        graphics2D.fillRect(left, top, fieldWidth, fieldHeight);
 
         graphics2D.setColor(new Color(218, 224, 230));
         for (int index = 1; index < 10; index++) {
-            int x = FIELD_MARGIN + fieldWidth * index / 10;
-            int y = FIELD_MARGIN + fieldHeight * index / 10;
-            graphics2D.drawLine(x, FIELD_MARGIN, x, FIELD_MARGIN + fieldHeight);
-            graphics2D.drawLine(FIELD_MARGIN, y, FIELD_MARGIN + fieldWidth, y);
+            int x = left + fieldWidth * index / 10;
+            int y = top + fieldHeight * index / 10;
+            graphics2D.drawLine(x, top, x, top + fieldHeight);
+            graphics2D.drawLine(left, y, left + fieldWidth, y);
         }
 
         graphics2D.setStroke(new BasicStroke(2f));
         graphics2D.setColor(new Color(60, 70, 80));
-        graphics2D.drawRect(FIELD_MARGIN, FIELD_MARGIN, fieldWidth, fieldHeight);
+        graphics2D.drawRect(left, top, fieldWidth, fieldHeight);
         graphics2D.drawString(
                 snapshot.getWidth() + "m x " + snapshot.getHeight() + "m",
-                FIELD_MARGIN,
-                FIELD_MARGIN - 10);
+                left,
+                top - 10);
     }
 
-    private void drawPlayer(Graphics2D graphics2D, PlayerSnapshot player, int fieldWidth, int fieldHeight) {
-        int x = mapCoordinate(player.getXCoordinate(), snapshot.getWidth(), fieldWidth);
-        int y = mapCoordinate(player.getYCoordinate(), snapshot.getHeight(), fieldHeight);
-        Color playerColor = snapshot.getWinnerId() != null && snapshot.getWinnerId() == player.getId()
-                ? new Color(35, 160, 80)
-                : colorForPlayer(player.getId());
+    private void drawSelectedPlayerDistances(Graphics2D graphics2D, FieldGeometry geometry) {
+        PlayerSnapshot selectedPlayer = findPlayer(selectedPlayerId);
+        if (selectedPlayer == null || selectedPlayer.getStatus() != PlayerStatus.ACTIVE) {
+            return;
+        }
 
-        int zoneWidth = zoneDiameter(snapshot.getPrivateZone(), snapshot.getWidth(), fieldWidth);
-        int zoneHeight = zoneDiameter(snapshot.getPrivateZone(), snapshot.getHeight(), fieldHeight);
+        int selectedX = geometry.toPixelX(selectedPlayer.getXCoordinate());
+        int selectedY = geometry.toPixelY(selectedPlayer.getYCoordinate());
+        for (PlayerSnapshot otherPlayer : snapshot.getPlayers()) {
+            if (otherPlayer.getId() == selectedPlayer.getId()
+                    || otherPlayer.getStatus() != PlayerStatus.ACTIVE) {
+                continue;
+            }
+
+            int otherX = geometry.toPixelX(otherPlayer.getXCoordinate());
+            int otherY = geometry.toPixelY(otherPlayer.getYCoordinate());
+            double distance = distanceBetween(selectedPlayer, otherPlayer);
+            boolean conflict = distance <= snapshot.getPrivateZone();
+            graphics2D.setStroke(new BasicStroke(conflict ? 2.5f : 1f));
+            graphics2D.setColor(conflict ? new Color(200, 45, 45) : new Color(80, 95, 110, 135));
+            graphics2D.drawLine(selectedX, selectedY, otherX, otherY);
+            drawDistanceLabel(graphics2D, selectedX, selectedY, otherX, otherY, distance, conflict);
+        }
+    }
+
+    private void drawDistanceLabel(
+            Graphics2D graphics2D,
+            int startX,
+            int startY,
+            int endX,
+            int endY,
+            double distance,
+            boolean conflict) {
+        String label = String.format(Locale.ROOT, "%.1f m", distance);
+        FontMetrics metrics = graphics2D.getFontMetrics();
+        int labelX = (startX + endX) / 2 - metrics.stringWidth(label) / 2;
+        int labelY = (startY + endY) / 2 - 3;
+        int textWidth = metrics.stringWidth(label);
+        int textHeight = metrics.getHeight();
+
+        graphics2D.setColor(new Color(255, 255, 255, 220));
+        graphics2D.fillRoundRect(labelX - 3, labelY - metrics.getAscent(), textWidth + 6, textHeight, 6, 6);
+        graphics2D.setColor(conflict ? new Color(170, 25, 25) : new Color(45, 55, 65));
+        graphics2D.drawString(label, labelX, labelY);
+    }
+
+    private void drawPlayerZone(Graphics2D graphics2D, PlayerSnapshot player, FieldGeometry geometry) {
+        int x = geometry.toPixelX(player.getXCoordinate());
+        int y = geometry.toPixelY(player.getYCoordinate());
+        Color playerColor = colorForPlayer(player.getId());
+        int zoneDiameter = geometry.metresToPixels(snapshot.getPrivateZone() * 2d);
         graphics2D.setColor(new Color(
                 playerColor.getRed(),
                 playerColor.getGreen(),
                 playerColor.getBlue(),
                 35));
-        graphics2D.fillOval(x - zoneWidth / 2, y - zoneHeight / 2, zoneWidth, zoneHeight);
+        graphics2D.fillOval(
+                x - zoneDiameter / 2,
+                y - zoneDiameter / 2,
+                zoneDiameter,
+                zoneDiameter);
+    }
+
+    private void drawPlayer(Graphics2D graphics2D, PlayerSnapshot player, FieldGeometry geometry) {
+        int x = geometry.toPixelX(player.getXCoordinate());
+        int y = geometry.toPixelY(player.getYCoordinate());
+        Color playerColor = snapshot.getWinnerId() != null && snapshot.getWinnerId() == player.getId()
+                ? new Color(35, 160, 80)
+                : colorForPlayer(player.getId());
 
         graphics2D.setColor(playerColor);
         graphics2D.fillOval(
@@ -99,27 +185,80 @@ final class GameBoardPanel extends JPanel {
                 PLAYER_DIAMETER,
                 PLAYER_DIAMETER);
 
+        if (selectedPlayerId != null && selectedPlayerId == player.getId()) {
+            graphics2D.setStroke(new BasicStroke(2f));
+            graphics2D.setColor(new Color(20, 25, 30));
+            graphics2D.drawOval(
+                    x - PLAYER_DIAMETER / 2 - 3,
+                    y - PLAYER_DIAMETER / 2 - 3,
+                    PLAYER_DIAMETER + 6,
+                    PLAYER_DIAMETER + 6);
+        }
+
         String label = Integer.toString(player.getId());
         FontMetrics metrics = graphics2D.getFontMetrics();
         graphics2D.setColor(new Color(30, 35, 40));
         graphics2D.drawString(
                 label,
                 x - metrics.stringWidth(label) / 2,
-                y - PLAYER_DIAMETER / 2 - 3);
+                y - PLAYER_DIAMETER / 2 - 5);
     }
 
-    private int mapCoordinate(int coordinate, int fieldSize, int pixelSize) {
-        if (fieldSize <= 1) {
-            return FIELD_MARGIN + pixelSize / 2;
+    private void selectPlayerAt(int mouseX, int mouseY) {
+        if (snapshot == null) {
+            return;
         }
-        return FIELD_MARGIN + Math.round(coordinate * pixelSize / (float) (fieldSize - 1));
+
+        FieldGeometry geometry = geometry();
+        PlayerSnapshot closestPlayer = null;
+        double closestDistance = Double.MAX_VALUE;
+        for (PlayerSnapshot player : snapshot.getPlayers()) {
+            if (player.getStatus() != PlayerStatus.ACTIVE) {
+                continue;
+            }
+            int playerX = geometry.toPixelX(player.getXCoordinate());
+            int playerY = geometry.toPixelY(player.getYCoordinate());
+            double distance = Math.hypot(mouseX - playerX, mouseY - playerY);
+            if (distance <= CLICK_RADIUS && distance < closestDistance) {
+                closestPlayer = player;
+                closestDistance = distance;
+            }
+        }
+
+        if (closestPlayer != null) {
+            selectedPlayerId = closestPlayer.getId();
+            repaint();
+            if (playerSelectionListener != null) {
+                playerSelectionListener.accept(closestPlayer.getId());
+            }
+        }
     }
 
-    private int zoneDiameter(int radius, int fieldSize, int pixelSize) {
-        if (fieldSize <= 1) {
-            return pixelSize;
+    private FieldGeometry geometry() {
+        return FieldGeometry.fit(
+                getWidth(),
+                getHeight(),
+                snapshot.getWidth(),
+                snapshot.getHeight(),
+                FIELD_MARGIN);
+    }
+
+    private PlayerSnapshot findPlayer(Integer playerId) {
+        if (playerId == null) {
+            return null;
         }
-        return Math.max(PLAYER_DIAMETER + 4, Math.round(radius * 2f * pixelSize / (fieldSize - 1)));
+        for (PlayerSnapshot player : snapshot.getPlayers()) {
+            if (player.getId() == playerId) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    private double distanceBetween(PlayerSnapshot firstPlayer, PlayerSnapshot secondPlayer) {
+        return Math.hypot(
+                firstPlayer.getXCoordinate() - secondPlayer.getXCoordinate(),
+                firstPlayer.getYCoordinate() - secondPlayer.getYCoordinate());
     }
 
     private Color colorForPlayer(int playerId) {
