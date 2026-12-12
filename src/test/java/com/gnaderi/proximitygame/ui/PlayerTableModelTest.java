@@ -5,28 +5,23 @@ import com.gnaderi.proximitygame.game.PlayerSnapshot;
 import com.gnaderi.proximitygame.game.Playground;
 import org.junit.Test;
 
-import java.util.Locale;
-
 import static org.junit.Assert.assertEquals;
 
 public class PlayerTableModelTest {
 
     @Test
-    public void reportsDistanceFromSelectedPlayer() {
+    public void reportsPlayerStatusCardsAndPosition() {
         GameSnapshot snapshot = new Playground(100, 100, 2, 2).getSnapshot();
-        PlayerSnapshot selectedPlayer = snapshot.getPlayers().get(0);
-        PlayerSnapshot otherPlayer = snapshot.getPlayers().get(1);
+        PlayerSnapshot player = snapshot.getPlayers().get(0);
         PlayerTableModel model = new PlayerTableModel();
         model.setSnapshot(snapshot);
-        model.setSelectedPlayerId(selectedPlayer.getId());
 
-        double expectedDistance = Math.hypot(
-                selectedPlayer.getXCoordinate() - otherPlayer.getXCoordinate(),
-                selectedPlayer.getYCoordinate() - otherPlayer.getYCoordinate());
-
-        assertEquals("Selected", model.getValueAt(0, 5));
+        assertEquals(5, model.getColumnCount());
+        assertEquals(player.getId(), model.getValueAt(0, 0));
+        assertEquals("Active", model.getValueAt(0, 1));
+        assertEquals(0, model.getValueAt(0, 2));
         assertEquals(
-                String.format(Locale.ROOT, "%.1f m", expectedDistance),
-                model.getValueAt(1, 5));
+                "(" + player.getXCoordinate() + ", " + player.getYCoordinate() + ")",
+                model.getValueAt(0, 4));
     }
 }

@@ -1,44 +1,43 @@
 package com.gnaderi.proximitygame.ui;
 
 final class FieldGeometry {
-    private final int left;
-    private final int top;
-    private final int pixelWidth;
-    private final int pixelHeight;
-    private final double pixelsPerMetre;
+    private final int fieldWidthMetres;
+    private final int fieldHeightMetres;
+    private final int pixelsPerMetre;
+    private final int margin;
 
-    private FieldGeometry(int left, int top, int pixelWidth, int pixelHeight, double pixelsPerMetre) {
-        this.left = left;
-        this.top = top;
-        this.pixelWidth = pixelWidth;
-        this.pixelHeight = pixelHeight;
+    private FieldGeometry(int fieldWidthMetres, int fieldHeightMetres, int pixelsPerMetre, int margin) {
+        this.fieldWidthMetres = fieldWidthMetres;
+        this.fieldHeightMetres = fieldHeightMetres;
         this.pixelsPerMetre = pixelsPerMetre;
+        this.margin = margin;
     }
 
-    static FieldGeometry fit(
-            int panelWidth,
-            int panelHeight,
+    static FieldGeometry oneMetreGrid(
             int fieldWidthMetres,
             int fieldHeightMetres,
+            int pixelsPerMetre,
             int margin) {
-        int availableWidth = Math.max(1, panelWidth - margin * 2);
-        int availableHeight = Math.max(1, panelHeight - margin * 2);
-        double scale = Math.min(
-                availableWidth / (double) fieldWidthMetres,
-                availableHeight / (double) fieldHeightMetres);
-        int pixelWidth = Math.max(1, (int) Math.round(fieldWidthMetres * scale));
-        int pixelHeight = Math.max(1, (int) Math.round(fieldHeightMetres * scale));
-        int left = (panelWidth - pixelWidth) / 2;
-        int top = (panelHeight - pixelHeight) / 2;
-        return new FieldGeometry(left, top, pixelWidth, pixelHeight, scale);
+        if (fieldWidthMetres <= 0 || fieldHeightMetres <= 0 || pixelsPerMetre <= 0 || margin < 0) {
+            throw new IllegalArgumentException("Invalid field geometry");
+        }
+        return new FieldGeometry(fieldWidthMetres, fieldHeightMetres, pixelsPerMetre, margin);
     }
 
     int toPixelX(int xCoordinate) {
-        return left + (int) Math.round((xCoordinate + 0.5d) * pixelsPerMetre);
+        return margin + xCoordinate * pixelsPerMetre + pixelsPerMetre / 2;
     }
 
     int toPixelY(int yCoordinate) {
-        return top + (int) Math.round((yCoordinate + 0.5d) * pixelsPerMetre);
+        return margin + yCoordinate * pixelsPerMetre + pixelsPerMetre / 2;
+    }
+
+    int gridLineX(int metre) {
+        return margin + metre * pixelsPerMetre;
+    }
+
+    int gridLineY(int metre) {
+        return margin + metre * pixelsPerMetre;
     }
 
     int metresToPixels(double metres) {
@@ -46,22 +45,38 @@ final class FieldGeometry {
     }
 
     int getLeft() {
-        return left;
+        return margin;
     }
 
     int getTop() {
-        return top;
+        return margin;
     }
 
     int getPixelWidth() {
-        return pixelWidth;
+        return fieldWidthMetres * pixelsPerMetre;
     }
 
     int getPixelHeight() {
-        return pixelHeight;
+        return fieldHeightMetres * pixelsPerMetre;
     }
 
-    double getPixelsPerMetre() {
+    int getPreferredWidth() {
+        return getPixelWidth() + margin * 2;
+    }
+
+    int getPreferredHeight() {
+        return getPixelHeight() + margin * 2;
+    }
+
+    int getFieldWidthMetres() {
+        return fieldWidthMetres;
+    }
+
+    int getFieldHeightMetres() {
+        return fieldHeightMetres;
+    }
+
+    int getPixelsPerMetre() {
         return pixelsPerMetre;
     }
 }

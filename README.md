@@ -46,12 +46,11 @@ java -jar target/proximity-game-1.0-SNAPSHOT.jar --ui
 
 The Swing interface provides:
 
-- A true-aspect-ratio field where one metre uses the same horizontal and vertical scale.
-- A selectable player on the board or in the player table.
-- Exact distance lines from the selected player to every other active player.
-- Red distance lines whenever a player is within the configured proximity radius.
+- A field divided into one-metre-by-one-metre cells. A 100m × 100m field contains 10,000 cells.
+- A fixed six-pixel scale for every metre, without stretching either axis.
+- Scrollbars for configured fields that are larger than the visible board area.
 - A proximity circle around each active player.
-- Player status, yellow cards, return countdown, current position, and distance from the selected player.
+- Player status, yellow cards, return countdown, and current position.
 - Configurable field width, field height, player count, and proximity radius through **New Game...**.
 - A scrolling event log for cards, temporary removals, returns, ejections, and the winner.
 - Selectable `1×`, `5×`, `10×`, and `20×` simulation speeds, with `10×` selected by default.
@@ -59,8 +58,8 @@ The Swing interface provides:
 - Elapsed game time and winner status.
 
 Press **Start** to begin, **Pause** to stop advancing game time, or **Reset** to restart with the current settings.
-Use **New Game...** to change the field or player configuration. Select an active player on the board or in the table to
-show exact distances to every other active player.
+Use **New Game...** to change the field or player configuration. Each visible grid cell always represents exactly one
+square metre.
 
 ## Execution model
 
