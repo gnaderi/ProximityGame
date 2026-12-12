@@ -1,16 +1,19 @@
 package com.gnaderi.proximitygame.ui;
 
 import com.gnaderi.proximitygame.game.GameSnapshot;
-import com.gnaderi.proximitygame.game.IPlayable;
+import com.gnaderi.proximitygame.game.PlayerSnapshot;
+import com.gnaderi.proximitygame.game.PlayerStatus;
 import com.gnaderi.proximitygame.game.Playground;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -30,8 +33,10 @@ public final class ProximityGameFrame extends JFrame {
     private final JButton startButton = new JButton("Start");
     private final JButton pauseButton = new JButton("Pause");
     private final JButton resetButton = new JButton("Reset");
+    private final JComboBox<GameSpeed> speedSelector = new JComboBox<GameSpeed>(GameSpeed.values());
     private final JLabel stateLabel = new JLabel("Ready");
     private final JLabel elapsedLabel = new JLabel("Time: 0s");
+    private final JTextArea eventLog = new JTextArea(9, 30);
     private final Timer timer;
 
     private Playground playground;
@@ -39,7 +44,8 @@ public final class ProximityGameFrame extends JFrame {
 
     public ProximityGameFrame() {
         super("Proximity Game");
-        timer = new Timer(IPlayable.MOVE_TIME_INTERVAL_MILLIS, event -> advanceGame());
+        speedSelector.setSelectedItem(GameSpeed.TEN_TIMES);
+        timer = new Timer(selectedSpeed().getTimerDelayMillis(), event -> advanceGame());
         timer.setCoalesce(true);
 
         setLayout(new BorderLayout(10, 10));
@@ -50,6 +56,7 @@ public final class ProximityGameFrame extends JFrame {
         startButton.addActionListener(event -> startGame());
         pauseButton.addActionListener(event -> pauseGame());
         resetButton.addActionListener(event -> resetGame());
+        speedSelector.addActionListener(event -> changeSpeed());
 
         addWindowListener(new WindowAdapter() {
             @Override
@@ -61,7 +68,7 @@ public final class ProximityGameFrame extends JFrame {
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         resetGame();
         pack();
-        setMinimumSize(new Dimension(900, 680));
+        setMinimumSize(new Dimension(960, 720));
         setLocationRelativeTo(null);
     }
 
@@ -71,6 +78,8 @@ public final class ProximityGameFrame extends JFrame {
         controls.add(startButton);
         controls.add(pauseButton);
         controls.add(resetButton);
+        controls.add(new JLabel("   Speed:"));
+        controls.add(speedSelector);
         controls.add(new JLabel("   "));
         controls.add(stateLabel);
         controls.add(new JLabel("   "));
@@ -88,13 +97,21 @@ public final class ProximityGameFrame extends JFrame {
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 16f));
         heading.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
-        JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setPreferredSize(new Dimension(330, 600));
+        JScrollPane tableScrollPane = new JScrollPane(table);
+        tableScrollPane.setPreferredSize(new Dimension(340, 360));
 
-        JPanel panel = new JPanel(new BorderLayout());
+        eventLog.setEditable(false);
+        eventLog.setLineWrap(true);
+        eventLog.setWrapStyleWord(true);
+        JScrollPane eventScrollPane = new JScrollPane(eventLog);
+        eventScrollPane.setPreferredSize(new Dimension(340, 190));
+        eventScrollPane.setBorder(BorderFactory.createTitledBorder("Game events"));
+
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
         panel.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 8));
         panel.add(heading, BorderLayout.NORTH);
-        panel.add(scrollPane, BorderLayout.CENTER);
+        panel.add(tableScrollPane, BorderLayout.CENTER);
+        panel.add(eventScrollPane, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -103,13 +120,15 @@ public final class ProximityGameFrame extends JFrame {
             return;
         }
         timer.start();
-        stateLabel.setText("Running");
+        stateLabel.setText("Running at " + selectedSpeed());
+        appendEvent(snapshot.getElapsedSeconds() == 0 ? "Game started." : "Game resumed.");
         updateButtons();
     }
 
     private void pauseGame() {
         timer.stop();
         stateLabel.setText("Paused");
+        appendEvent("Game paused.");
         updateButtons();
     }
 
@@ -118,16 +137,74 @@ public final class ProximityGameFrame extends JFrame {
         playground = new Playground(FIELD_WIDTH, FIELD_HEIGHT, PLAYER_COUNT, PRIVATE_ZONE);
         snapshot = playground.getSnapshot();
         stateLabel.setText("Ready");
+        eventLog.setText("");
+        appendEvent("New 100m x 100m game ready at " + selectedSpeed() + ".");
         updateView();
     }
 
+    private void changeSpeed() {
+        int delay = selectedSpeed().getTimerDelayMillis();
+        timer.setDelay(delay);
+        timer.setInitialDelay(delay);
+        if (timer.isRunning()) {
+            stateLabel.setText("Running at " + selectedSpeed());
+            appendEvent("Speed changed to " + selectedSpeed() + ".");
+        }
+    }
+
     private void advanceGame() {
+        GameSnapshot previousSnapshot = snapshot;
         snapshot = playground.tick();
+        appendGameEvents(previousSnapshot, snapshot);
         if (snapshot.hasWinner()) {
             timer.stop();
             stateLabel.setText("Winner: Player " + snapshot.getWinnerId());
         }
         updateView();
+    }
+
+    private void appendGameEvents(GameSnapshot previousSnapshot, GameSnapshot currentSnapshot) {
+        for (PlayerSnapshot currentPlayer : currentSnapshot.getPlayers()) {
+            PlayerSnapshot previousPlayer = previousSnapshot.getPlayers().get(currentPlayer.getId());
+
+            if (currentPlayer.getStatus() == PlayerStatus.ACTIVE
+                    && currentPlayer.getYellowCards() > previousPlayer.getYellowCards()) {
+                appendTimedEvent(currentSnapshot, "Player " + currentPlayer.getId() + " received a yellow card.");
+            }
+
+            if (previousPlayer.getStatus() == PlayerStatus.ACTIVE
+                    && currentPlayer.getStatus() == PlayerStatus.TEMPORARILY_EJECTED) {
+                appendTimedEvent(
+                        currentSnapshot,
+                        "Player " + currentPlayer.getId()
+                                + " received a second yellow card and waits outside for 10s.");
+            } else if (previousPlayer.getStatus() == PlayerStatus.TEMPORARILY_EJECTED
+                    && currentPlayer.getStatus() == PlayerStatus.ACTIVE) {
+                appendTimedEvent(currentSnapshot, "Player " + currentPlayer.getId() + " returned to the field.");
+            } else if (previousPlayer.getStatus() == PlayerStatus.ACTIVE
+                    && currentPlayer.getStatus() == PlayerStatus.PERMANENTLY_EJECTED) {
+                appendTimedEvent(
+                        currentSnapshot,
+                        "Player " + currentPlayer.getId() + " received a second yellow card and was ejected.");
+            }
+        }
+
+        if (!previousSnapshot.hasWinner() && currentSnapshot.hasWinner()) {
+            appendTimedEvent(currentSnapshot, "Player " + currentSnapshot.getWinnerId() + " won the game.");
+        }
+    }
+
+    private void appendTimedEvent(GameSnapshot gameSnapshot, String message) {
+        appendEvent("[" + gameSnapshot.getElapsedSeconds() + "s] " + message);
+    }
+
+    private void appendEvent(String message) {
+        eventLog.append(message + System.lineSeparator());
+        eventLog.setCaretPosition(eventLog.getDocument().getLength());
+    }
+
+    private GameSpeed selectedSpeed() {
+        return (GameSpeed) speedSelector.getSelectedItem();
     }
 
     private void updateView() {
@@ -143,5 +220,6 @@ public final class ProximityGameFrame extends JFrame {
         startButton.setEnabled(!running && !finished);
         pauseButton.setEnabled(running);
         resetButton.setEnabled(true);
+        speedSelector.setEnabled(!finished);
     }
 }

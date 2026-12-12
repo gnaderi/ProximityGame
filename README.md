@@ -49,6 +49,8 @@ The Swing interface provides:
 - A scaled view of the field and active player positions.
 - A two-metre proximity circle around each active player.
 - Player status, yellow cards, return countdown, and current position.
+- A scrolling event log for cards, temporary removals, returns, ejections, and the winner.
+- Selectable `1×`, `5×`, `10×`, and `20×` simulation speeds, with `10×` selected by default.
 - Start, Pause, and Reset controls.
 - Elapsed game time and winner status.
 
@@ -57,5 +59,6 @@ positions.
 
 ## Execution model
 
-The game rules use one deterministic tick at a time and do not create player or referee threads. Swing advances the game
-with a one-second timer. Console mode uses the same engine and waits one second between ticks.
+The game rules use one deterministic tick at a time and do not create player or referee threads. Each tick
+represents one second of game time. Swing changes the real-time interval between ticks according to the selected
+speed, while console mode waits one real second between ticks.
