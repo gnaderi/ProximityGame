@@ -14,8 +14,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 
 final class GameBoardPanel extends JPanel {
-    static final int PIXELS_PER_METRE = 6;
-
+    private static final int PREFERRED_SIZE = 640;
     private static final int FIELD_MARGIN = 35;
     private static final int PLAYER_DIAMETER = 14;
 
@@ -23,14 +22,11 @@ final class GameBoardPanel extends JPanel {
 
     GameBoardPanel() {
         setBackground(new Color(238, 242, 246));
-        setPreferredSize(new Dimension(670, 670));
+        setPreferredSize(new Dimension(PREFERRED_SIZE, PREFERRED_SIZE));
     }
 
     void setSnapshot(GameSnapshot snapshot) {
         this.snapshot = snapshot;
-        FieldGeometry geometry = geometry();
-        setPreferredSize(new Dimension(geometry.getPreferredWidth(), geometry.getPreferredHeight()));
-        revalidate();
         repaint();
     }
 
@@ -134,11 +130,12 @@ final class GameBoardPanel extends JPanel {
                 y - PLAYER_DIAMETER / 2 - 5);
     }
 
-    private FieldGeometry geometry() {
-        return FieldGeometry.oneMetreGrid(
+    FieldGeometry geometry() {
+        return FieldGeometry.fit(
+                getWidth(),
+                getHeight(),
                 snapshot.getWidth(),
                 snapshot.getHeight(),
-                PIXELS_PER_METRE,
                 FIELD_MARGIN);
     }
 

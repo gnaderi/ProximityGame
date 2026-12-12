@@ -47,9 +47,9 @@ java -jar target/proximity-game-1.0-SNAPSHOT.jar --ui
 The Swing interface provides:
 
 - A field divided into one-metre-by-one-metre cells. A 100m × 100m field contains 10,000 cells.
-- A fixed six-pixel scale for every metre, without stretching either axis.
-- A fixed board size that does not scale when the window is enlarged or maximized.
-- Scrollbars for configured fields that are larger than the visible board area.
+- Responsive square cells that grow or shrink with the available window space.
+- One shared horizontal and vertical scale, so the field never stretches or distorts.
+- The complete configured field remains visible when the window is resized or maximized.
 - A proximity circle around each active player.
 - Player status, yellow cards, return countdown, and current position.
 - Configurable field width, field height, player count, and proximity radius through **New Game...**.

@@ -19,15 +19,11 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagLayout;
-import java.awt.Point;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
 public final class ProximityGameFrame extends JFrame {
     private final GameBoardPanel boardPanel = new GameBoardPanel();
-    private final JPanel boardContainer = new JPanel(new GridBagLayout());
-    private final JScrollPane boardScrollPane = new JScrollPane(boardContainer);
     private final PlayerTableModel playerTableModel = new PlayerTableModel();
     private final JTable playerTable = new JTable(playerTableModel);
     private final JButton startButton = new JButton("Start");
@@ -50,15 +46,9 @@ public final class ProximityGameFrame extends JFrame {
         timer = new Timer(selectedSpeed().getTimerDelayMillis(), event -> advanceGame());
         timer.setCoalesce(true);
 
-        boardContainer.setBackground(boardPanel.getBackground());
-        boardContainer.add(boardPanel);
-        boardScrollPane.getViewport().setBackground(boardPanel.getBackground());
-        boardScrollPane.getHorizontalScrollBar().setUnitIncrement(GameBoardPanel.PIXELS_PER_METRE * 3);
-        boardScrollPane.getVerticalScrollBar().setUnitIncrement(GameBoardPanel.PIXELS_PER_METRE * 3);
-
         setLayout(new BorderLayout(10, 10));
         add(createControlPanel(), BorderLayout.NORTH);
-        add(boardScrollPane, BorderLayout.CENTER);
+        add(boardPanel, BorderLayout.CENTER);
         add(createPlayerPanel(), BorderLayout.EAST);
 
         startButton.addActionListener(event -> startGame());
@@ -158,7 +148,6 @@ public final class ProximityGameFrame extends JFrame {
                         + " players and a " + configuration.getPrivateZone()
                         + "m proximity radius ready at " + selectedSpeed() + ".");
         updateView();
-        boardScrollPane.getViewport().setViewPosition(new Point(0, 0));
     }
 
     private void configureNewGame() {

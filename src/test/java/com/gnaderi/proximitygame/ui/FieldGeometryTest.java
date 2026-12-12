@@ -3,28 +3,38 @@ package com.gnaderi.proximitygame.ui;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 public class FieldGeometryTest {
 
     @Test
-    public void createsOneSixPixelCellForEverySquareMetre() {
-        FieldGeometry geometry = FieldGeometry.oneMetreGrid(100, 100, 6, 35);
+    public void fitsCompleteSquareFieldWithSquareCells() {
+        FieldGeometry geometry = FieldGeometry.fit(800, 600, 100, 100, 35);
 
-        assertEquals(600, geometry.getPixelWidth());
-        assertEquals(600, geometry.getPixelHeight());
-        assertEquals(670, geometry.getPreferredWidth());
-        assertEquals(670, geometry.getPreferredHeight());
-        assertEquals(6, geometry.toPixelX(10) - geometry.toPixelX(9));
-        assertEquals(6, geometry.toPixelY(10) - geometry.toPixelY(9));
+        assertEquals(530, geometry.getPixelWidth());
+        assertEquals(530, geometry.getPixelHeight());
+        assertEquals(5.3d, geometry.getPixelsPerMetre(), 0.0001d);
+        assertEquals(
+                geometry.gridLineX(10) - geometry.gridLineX(0),
+                geometry.gridLineY(10) - geometry.gridLineY(0));
     }
 
     @Test
-    public void preservesConfiguredRectangularFieldDimensions() {
-        FieldGeometry geometry = FieldGeometry.oneMetreGrid(200, 120, 6, 35);
+    public void expandsCellsWhenAvailableWindowSpaceGrows() {
+        FieldGeometry smaller = FieldGeometry.fit(800, 600, 100, 100, 35);
+        FieldGeometry larger = FieldGeometry.fit(1200, 1000, 100, 100, 35);
 
-        assertEquals(1200, geometry.getPixelWidth());
-        assertEquals(720, geometry.getPixelHeight());
-        assertEquals(1235, geometry.gridLineX(200));
-        assertEquals(755, geometry.gridLineY(120));
+        assertTrue(larger.getPixelsPerMetre() > smaller.getPixelsPerMetre());
+        assertEquals(930, larger.getPixelWidth());
+        assertEquals(930, larger.getPixelHeight());
+    }
+
+    @Test
+    public void preservesRectangularFieldAspectRatio() {
+        FieldGeometry geometry = FieldGeometry.fit(800, 600, 200, 100, 35);
+
+        assertEquals(730, geometry.getPixelWidth());
+        assertEquals(365, geometry.getPixelHeight());
+        assertEquals(2d, geometry.getPixelWidth() / (double) geometry.getPixelHeight(), 0.0001d);
     }
 }
